@@ -24,6 +24,7 @@ it instantly. zero code, zero cap 🚀
 **anti-abuse**
 - per-(bot, user) sliding-window rate limiter
 - per-bot block list: `/block`, `/unblock`, `/info` inline commands in the destination + engine UI
+- **owner admin console** inside each child bot: `/admin` panel + `/ban`, `/unblock`, `/info <id>`
 - silent drop of messages from blocked users, counted in metrics
 
 **team tooling**
@@ -97,6 +98,15 @@ reply to a customer message (or post inside their forum thread), and send:
 - `/info` — show their Telegram id + message count + block status
 - `/r <slug>` — send the saved canned reply, e.g. `/r hours`
 
+the **bot owner** also gets a dedicated admin console right inside the child bot:
+- `/admin` — opens an inline panel listing blocked users (with one-tap unban)
+- `/ban <user_id>` — block a user by id
+- `/unban <user_id>` — unblock a user by id
+- `/info <user_id>` — look up any user by id
+
+these run *in the child bot* — the engine bot only hosts and manages the bots themselves,
+while each owner runs their own user-moderation from their bot's destination chat.
+
 any other text/media/attachment you send while replying to a customer (or inside their thread) gets copied straight to them.
 
 ## per-bot settings (engine UI)
@@ -111,7 +121,9 @@ any other text/media/attachment you send while replying to a customer (or inside
 - 💬 **canned replies** — add/delete `slug | text` pairs
 - 🚫 **blocked users** — view/unblock
 - 📊 **bot stats** — unique customers, totals, today, 7-day
-- 💀 **disconnect** — stop polling that bot
+- ⏹ / ▶️ **stop / start** — pause or resume polling that bot (no need to fully remove it)
+- 🗑 **delete bot** — permanently removes the bot + its admins, blocked users, canned
+  replies and stats. this is gated behind a confirmation step so it can't be done by accident.
 
 ## deploy notes
 
@@ -120,7 +132,7 @@ any other text/media/attachment you send while replying to a customer (or inside
 - do NOT enable webhooks on child/engine bots — that breaks long polling
 - child bots need to be **admins** in their destination group/channel. For forum topics they also need *manage topics*.
 - bot tokens are credentials. lock down DB/Redis, encrypt backups, always TLS.
-- to reset a connected bot, disconnect it from engine then rotate the token in @BotFather
+- to reset a connected bot, stop it from the engine then rotate the token in @BotFather
 - `alembic upgrade head` is safe to re-run; docker runs it on boot.
 
 ## local dev (no docker)

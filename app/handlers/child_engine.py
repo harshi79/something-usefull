@@ -22,6 +22,7 @@ from app.models import (
     CannedReply,
     ManagedBot,
     MessageSession,
+    User,
 )
 from app.services.albums import AlbumBuffer
 from app.services.metrics import BLOCKED, RATE_LIMITED, REPLIED, RELAYED, RELAY_LATENCY
@@ -56,10 +57,35 @@ def register_child_handlers(
 ) -> None:
     # Per-bot file_id cache for the owner's start video.
     video_cache: dict[str, str] = {}
+    # Cache the owner's telegram id so we don't join User<->ManagedBot on every
+    # inbound message (keeps the relay hot).
+    _owner_tg: int | None = None
 
     async def get_bot() -> ManagedBot | None:
         async with sessions() as session:
             return await session.get(ManagedBot, bot_id)
+
+    async def owner_tg() -> int | None:
+        nonlocal _owner_tg
+        if _owner_tg is not None:
+            return _owner_tg
+        async with sessions() as session:
+            rec = await session.get(ManagedBot, bot_id)
+            user = await session.get(User, rec.owner_id) if rec else None
+        _owner_tg = user.telegram_id if user else None
+        return _owner_tg
+
+    async def is_owner_only(sender_id: int) -> bool:
+        return sender_id == (await owner_tg())
+
+    async def is_authorized(sender_id: int) -> bool:
+        if await is_owner_only(sender_id):
+            return True
+        async with sessions() as session:
+            row = await session.scalar(
+                select(BotAdmin).where(BotAdmin.bot_id == bot_id, BotAdmin.telegram_id == sender_id)
+            )
+        return row is not None
 
     async def lookup_session_by_forwarded(forwarded_id: int) -> MessageSession | None:
         async with sessions() as session:
@@ -169,7 +195,7 @@ def register_child_handlers(
         await message.answer(text, reply_markup=BRAND_KB)
 
     # ── Typing relay ──────────────────────────────────────────────────────
-    @dp.message(F.chat.type == ChatType.PRIVATE, F.from_user.is_bot == False)  # noqa: E712
+    @dp.message(F.from_user.is_bot == False)  # noqa: E712
     async def relay(message: Message) -> None:
         if not message.from_user:
             return
@@ -177,12 +203,12 @@ def register_child_handlers(
         if not record or record.status != "active":
             return
 
-        # Owner/team replies from the destination.
+        # Owner/team activity in the destination chat (DM, group or forum).
         if message.chat.id == record.forward_chat_id:
             await handle_owner_reply(message, record)
             return
 
-        # Public groups/supergroups where the bot is added: ignore unless DM.
+        # Only relay private customer DMs.
         if message.chat.type != ChatType.PRIVATE:
             return
         if message.from_user.is_bot:
@@ -342,18 +368,25 @@ def register_child_handlers(
         if not message.from_user:
             return
         sender_id = message.from_user.id
-
-        # Admin / owner commands in the destination.
         cmd0 = message.text.split()[0] if message.text else ""
         cmd0 = _strip_bot_username(cmd0)
+
+        # Owner-only admin console + direct user-management commands.
+        if await is_owner_only(sender_id) and cmd0 == "/admin":
+            await show_admin_console(message, record)
+            return
+        if await is_owner_only(sender_id) and cmd0 in {"/ban", "/unblock", "/unban", "/info"}:
+            parts = (message.text or "").split()
+            if len(parts) >= 2:
+                await admin_by_id_command(cmd0, message)
+                return
+            # No id supplied → fall through to the reply-based commands below.
+
+        authorized = await is_authorized(sender_id)
+
+        # Admin / owner commands in the destination (reply to a customer).
         if cmd0 in ADMIN_CMDS:
-            async with sessions() as s:
-                allowed = (sender_id == record.owner_id) or (
-                    await s.scalar(
-                        select(BotAdmin).where(BotAdmin.bot_id == bot_id, BotAdmin.telegram_id == sender_id)
-                    ) is not None
-                )
-            if allowed:
+            if authorized:
                 await admin_command(cmd0.lstrip("/"), message, target_user)
             return
 
@@ -385,13 +418,7 @@ def register_child_handlers(
         # Don't forward owner's /commands to users.
         if message.text and message.text.startswith("/"):
             return
-        # Only owner/admins can actually reply to customers.
-        async with sessions() as session:
-            admin_row = await session.scalar(
-                select(BotAdmin).where(BotAdmin.bot_id == bot_id, BotAdmin.telegram_id == sender_id)
-            )
-        is_admin_result = (sender_id == record.owner_id) or (admin_row is not None)
-        if not is_admin_result:
+        if not authorized:
             return
         try:
             await message.copy_to(chat_id=target_user)
@@ -441,6 +468,130 @@ def register_child_handlers(
                     f"🪪 <b>user info</b>\nid: <code>{target_user}</code>\nmessages: {ms_count or 0}\n"
                     f"blocked: {'yes' if blocked_row else 'no'}",
                 )
+
+    # ── Per-bot owner admin console (lives in the child bot, not the engine) ─
+    async def _render_blocked_list() -> tuple[str, InlineKeyboardMarkup]:
+        async with sessions() as session:
+            rec = await session.get(ManagedBot, bot_id)
+            items = (await session.scalars(
+                select(BlockedUser).where(BlockedUser.bot_id == bot_id)
+            )).all()
+        uname = rec.bot_username if rec else "?"
+        lines = [f"📋 <b>blocked users</b> · @{uname}"]
+        rows: list[list[InlineKeyboardButton]] = []
+        if not items:
+            lines.append("(none 🌸)")
+        for b in items:
+            lines.append(f"• <code>{b.user_id}</code>")
+            rows.append([InlineKeyboardButton(
+                text=f"✅ unban {b.user_id}", callback_data=f"cadmin:unban:{b.user_id}")])
+        rows.append([InlineKeyboardButton(text="🔄 refresh", callback_data="cadmin:list")])
+        return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=rows)
+
+    async def _edit_cb(query: CallbackQuery, text: str, markup: InlineKeyboardMarkup | None) -> None:
+        await query.answer()
+        message = query.message
+        if not message:
+            return
+        try:
+            if message.text is None:
+                await message.edit_caption(caption=text, reply_markup=markup)
+            else:
+                await message.edit_text(text, reply_markup=markup)
+        except TelegramBadRequest as exc:
+            if "message is not modified" not in str(exc).lower():
+                raise
+
+    async def show_admin_console(message: Message, record: ManagedBot) -> None:
+        text = (
+            f"🛡 <b>admin console · @{record.bot_username}</b>\n\n"
+            "manage your bot's users right from here:\n"
+            "• <code>/ban &lt;user_id&gt;</code> — block a user\n"
+            "• <code>/unban &lt;user_id&gt;</code> — unblock\n"
+            "• <code>/info &lt;user_id&gt;</code> — look up a user\n\n"
+            "or tap below to see who's already blocked 👇"
+        )
+        markup = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📋 blocked users", callback_data=f"cadmin:list:{bot_id}")],
+        ])
+        await _reply(message, text, reply_markup=markup)
+
+    async def admin_by_id_command(cmd: str, message: Message) -> None:
+        parts = (message.text or "").split()
+        if len(parts) < 2:
+            await _reply(message, "send it like <code>/ban 123456</code> 🙏")
+            return
+        try:
+            uid = int(parts[1])
+        except ValueError:
+            await _reply(message, "that's not a valid user id 🙃")
+            return
+        action = cmd.lstrip("/")
+        if action == "ban":
+            action = "block"
+        elif action in {"unban", "unblock"}:
+            action = "unblock"
+        async with sessions() as s:
+            if action == "block":
+                existing = await s.scalar(
+                    select(BlockedUser).where(BlockedUser.bot_id == bot_id, BlockedUser.user_id == uid)
+                )
+                if not existing:
+                    s.add(BlockedUser(bot_id=bot_id, user_id=uid))
+                    await s.commit()
+                    rate_limiter.clear(bot_id, uid)
+                await _reply(message, f"🚫 blocked user <code>{uid}</code>")
+            elif action == "unblock":
+                row = await s.scalar(
+                    select(BlockedUser).where(BlockedUser.bot_id == bot_id, BlockedUser.user_id == uid)
+                )
+                if row:
+                    await s.delete(row)
+                    await s.commit()
+                await _reply(message, f"✅ unblocked user <code>{uid}</code>")
+            elif action == "info":
+                ms_count = await s.scalar(
+                    select(func.count(MessageSession.id)).where(
+                        MessageSession.bot_id == bot_id, MessageSession.user_id == uid
+                    )
+                )
+                blocked_row = await s.scalar(
+                    select(BlockedUser).where(BlockedUser.bot_id == bot_id, BlockedUser.user_id == uid)
+                )
+                await _reply(
+                    message,
+                    f"🪪 <b>user info</b>\nid: <code>{uid}</code>\nmessages: {ms_count or 0}\n"
+                    f"blocked: {'yes' if blocked_row else 'no'}",
+                )
+
+    @dp.callback_query(F.data.startswith("cadmin:"))
+    async def cadmin(query: CallbackQuery) -> None:
+        if not query.from_user:
+            return
+        if await owner_tg() != query.from_user.id:
+            await query.answer("owner only 🚫", show_alert=True)
+            return
+        parts = query.data.split(":")
+        action = parts[1] if len(parts) > 1 else ""
+        if action in {"list", "refresh"}:
+            text, markup = await _render_blocked_list()
+            await _edit_cb(query, text, markup)
+        elif action == "unban":
+            try:
+                uid = int(parts[2])
+            except (IndexError, ValueError):
+                return
+            async with sessions() as session:
+                row = await session.scalar(
+                    select(BlockedUser).where(BlockedUser.bot_id == bot_id, BlockedUser.user_id == uid)
+                )
+                if row:
+                    await session.delete(row)
+                    await session.commit()
+            text, markup = await _render_blocked_list()
+            await _edit_cb(query, text, markup)
+        elif action == "close":
+            await _edit_cb(query, "done ✅", None)
 
     # ── Edit sync: customer edits → update the forwarded copy (best-effort) ─
     @dp.edited_message()
@@ -520,8 +671,8 @@ def register_child_handlers(
                 log.exception("Edit-append failed bot=%s", bot_id)
 
 
-async def _reply(message: Message, text: str) -> None:
+async def _reply(message: Message, text: str, reply_markup=None) -> None:
     try:
-        await message.reply(text)
+        await message.reply(text, reply_markup=reply_markup)
     except Exception:
         pass
