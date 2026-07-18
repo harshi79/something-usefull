@@ -339,15 +339,57 @@ def register_menu_handlers(
             elif action == "stats":
                 await show_stats(query, sessions, bot_id)
 
-            elif action == "disconnect":
-                record.status = "disabled"
-                await session.commit()
+            elif action == "toggle_run":
+                if record.status == "active":
+                    record.status = "disabled"
+                    await session.commit()
+                    await manager.stop(bot_id)
+                    await _edit(query, "⏹ bot stopped — polling paused. tap start to bring it back 💤",
+                                settings_kb(bot_id, record))
+                else:
+                    record.status = "active"
+                    await session.commit()
+                    try:
+                        await manager.start(bot_id, record.bot_token)
+                        await _edit(query, "▶️ bot started — it's live and listening again 🚀",
+                                    settings_kb(bot_id, record))
+                    except Exception:
+                        record.status = "disabled"
+                        await session.commit()
+                        log.exception("Failed to start bot id=%s from UI", bot_id)
+                        await _edit(query,
+                                    "❌ couldn't start the bot — the token may be invalid. "
+                                    "reconnect with a fresh token from @BotFather 🔑",
+                                    settings_kb(bot_id, record))
+
+            elif action == "delete_confirm":
+                uname = record.bot_username
+                await _edit(
+                    query,
+                    f"⚠️ <b>delete @{uname}?</b>\n\n"
+                    "this permanently removes the bot and everything tied to it — team admins, "
+                    "blocked users, canned replies and stats. this <b>cannot</b> be undone.\n\n"
+                    "your bot token stays valid, so you can always reconnect later 🔐",
+                    kb([("✅ yes, delete it", f"bot:delete_do:{bot_id}")],
+                       [("🔙 cancel", f"bot:delete_cancel:{bot_id}")]),
+                )
+
+            elif action == "delete_cancel":
+                await _edit(query, SETTINGS_TEXT.format(username=record.bot_username),
+                            settings_kb(bot_id, record))
+
+            elif action == "delete_do":
+                uname = record.bot_username
                 await manager.stop(bot_id)
+                async with sessions() as dbsession:
+                    rec = await dbsession.get(ManagedBot, bot_id)
+                    if rec and rec.owner_id == owner.id:
+                        await dbsession.delete(rec)
+                        await dbsession.commit()
                 states.pop(query.from_user.id, None)
                 await _edit(
                     query,
-                    "your bot's disconnected 🥲\nreconnect anytime by sending the token again — "
-                    "but regenerate it in @BotFather first, stay safe 🔐",
+                    f"🗑 @{uname} deleted for good. reconnect anytime with the token 🔐",
                     BACK_HOME,
                 )
 
@@ -675,7 +717,9 @@ def settings_kb(bot_id: int, record: ManagedBot | None = None) -> InlineKeyboard
          ("💬 canned replies", f"bot:canned:{bot_id}")],
         [("🚫 blocked users", f"bot:blocks:{bot_id}"),
          ("📊 bot stats", f"bot:stats:{bot_id}")],
-        [("💀 disconnect", f"bot:disconnect:{bot_id}")],
+        [(f"{'⏹ stop bot' if (record and record.status == 'active') else '▶️ start bot'}",
+          f"bot:toggle_run:{bot_id}")],
+        [("🗑 delete bot", f"bot:delete_confirm:{bot_id}")],
         [("🔙 back to my bots", "menu:manage")],
     )
 

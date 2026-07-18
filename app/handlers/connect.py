@@ -57,6 +57,19 @@ async def process_token(message: Message, sessions: async_sessionmaker[AsyncSess
         return False
     async with sessions() as session:
         owner = await get_or_create_user(session, message.from_user.id)
+        # One live bot per username: refuse to connect a bot that's already
+        # running under a different account (avoids two engines polling one bot).
+        dup = await session.scalar(
+            select(ManagedBot).where(
+                ManagedBot.bot_username == identity.username, ManagedBot.status == "active"
+            )
+        )
+        if dup and dup.owner_id != owner.id:
+            await message.answer(
+                f"❌ a bot with username @{identity.username} is already connected to another account.\n"
+                "one bot per username — disconnect it there first, or use a different bot 🔑"
+            )
+            return False
         existing = await session.scalar(select(ManagedBot).where(ManagedBot.bot_token == token))
         if existing and existing.owner_id != owner.id:
             await message.answer("❌ someone else already connected this bot.\n"
