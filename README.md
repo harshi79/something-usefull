@@ -14,7 +14,7 @@ customer ──feedback──► child bot ──forward──► owner / team
 ## the stack (fr)
 
 - **runtime:** python 3.11+, asyncio, aiogram v3
-- **storage:** postgres via sqlalchemy (async) + asyncpg
+- **storage:** postgres via sqlalchemy (async) + psycopg
 - **health:** aiohttp, `GET /` → `{"status":"ok"}`
 - **deploy:** docker, docker compose
 
@@ -28,7 +28,7 @@ cp .env.example .env
 
 ```dotenv
 ENGINE_BOT_TOKEN=123456789:your_engine_bot_token
-DATABASE_URL=postgresql+asyncpg://yorigram:change-me@db:5432/yorigram
+DATABASE_URL=postgresql://yorigram:change-me@db:5432/yorigram
 OWNER_ID=123456789
 PORT=8080
 ```
@@ -65,14 +65,14 @@ python main.py
 | var | required | what it does |
 | --- | --- | --- |
 | `ENGINE_BOT_TOKEN` | yes | botfather token for the yorigram engine/control bot |
-| `DATABASE_URL` | yes | async sqlalchemy postgres url. `postgres://` and `postgresql://` auto-convert to the asyncpg driver, we got you |
+| `DATABASE_URL` | yes | async sqlalchemy postgres url. `postgres://`, `postgresql://`, and `postgresql+asyncpg://` auto-convert to the psycopg async driver |
 | `OWNER_ID` | yes | numeric telegram id allowed to use `/stats` and `/bcast` |
 | `PORT` | no | health-server port, default `8080` |
 
 neon example:
 
 ```dotenv
-DATABASE_URL=postgresql+asyncpg://user:password@ep-example.us-east-2.aws.neon.tech/neondb?ssl=require
+DATABASE_URL=postgres://user:password@ep-example.us-east-2.aws.neon.tech/neondb?sslmode=require
 ```
 
 ## commands

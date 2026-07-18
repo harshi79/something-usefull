@@ -17,27 +17,33 @@ class Settings:
     port: int = 8080
 
 
-def _convert_database_url_for_asyncpg(url: str) -> str:
-    """Convert a PostgreSQL URL to use asyncpg driver and translate sslmode to ssl."""
+def _convert_database_url_for_psycopg(url: str) -> str:
+    """Convert a PostgreSQL URL to use the psycopg async driver.
+
+    psycopg (psycopg3) is SQLAlchemy's recommended async PostgreSQL driver
+    and natively supports all libpq connection parameters (sslmode, etc.),
+    avoiding the ``channel_binding`` incompatibility that exists between
+    newer SQLAlchemy versions and asyncpg.
+    """
     parsed = urlparse(url)
 
-    # Convert postgres:// or postgresql:// to postgresql+asyncpg://
+    # Convert postgres://, postgresql://, or postgresql+asyncpg://
+    # to postgresql+psycopg:// (async via SQLAlchemy create_async_engine).
     scheme = parsed.scheme
-    if scheme == "postgres":
-        scheme = "postgresql+asyncpg"
-    elif scheme == "postgresql":
-        scheme = "postgresql+asyncpg"
+    if scheme in {"postgres", "postgresql", "postgresql+asyncpg"}:
+        scheme = "postgresql+psycopg"
 
-    # Parse query parameters and convert sslmode to ssl for asyncpg
+    # Parse query parameters and normalise SSL settings for psycopg.
+    # psycopg uses the standard libpq sslmode parameter, so we convert
+    # asyncpg's non-standard ``ssl`` back to ``sslmode`` when present.
     query_params = parse_qs(parsed.query, keep_blank_values=True)
-    if "sslmode" in query_params:
-        sslmode = query_params.pop("sslmode")[0]
-        # Map libpq sslmode values to asyncpg ssl parameter
-        # asyncpg: ssl=False (disable), ssl=True (require/verify-ca/verify-full)
-        if sslmode == "disable":
-            query_params["ssl"] = ["false"]
-        else:  # require, verify-ca, verify-full, prefer, allow
-            query_params["ssl"] = ["true"]
+
+    if "ssl" in query_params and "sslmode" not in query_params:
+        ssl_val = query_params.pop("ssl")[0].lower()
+        if ssl_val in {"false", "0", "no"}:
+            query_params["sslmode"] = ["disable"]
+        else:
+            query_params["sslmode"] = ["require"]
 
     # Reconstruct query string
     new_query = urlencode(query_params, doseq=True)
@@ -58,6 +64,6 @@ def load_settings() -> Settings:
     except ValueError as exc:
         raise RuntimeError("OWNER_ID and PORT must be integers") from exc
     database_url = os.environ["DATABASE_URL"]
-    # Convert URL for asyncpg driver and handle sslmode -> ssl translation
-    database_url = _convert_database_url_for_asyncpg(database_url)
+    # Convert URL for psycopg driver
+    database_url = _convert_database_url_for_psycopg(database_url)
     return Settings(os.environ["ENGINE_BOT_TOKEN"], database_url, owner_id, port)
