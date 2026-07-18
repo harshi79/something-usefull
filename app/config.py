@@ -10,7 +10,7 @@ log = logging.getLogger(__name__)
 
 # Branding video shown by the ENGINE bot's /start only. Child bots never see
 # this — their owners attach their own link from the bot settings instead.
-DEFAULT_ENGINE_VIDEO_URL = "https://files.catbox.moe/ka861k.mp4"
+DEFAULT_ENGINE_VIDEO_URL = "https://imglink.cc/cdn/3flV2NYnqy.mp4"
 
 
 @dataclass(frozen=True, slots=True)
