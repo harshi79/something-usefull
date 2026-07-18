@@ -62,11 +62,11 @@ SET_VIDEO_TEXT = ("🎬 give your /start a main-character moment\n\n"
                   "on your bot 🔥\n\n"
                   "<b>the rules:</b>\n"
                   "• paste a <b>url</b> — don't send the video file itself\n"
+                  "• <b>only imglink.cc links allowed</b> — https://imglink.cc\n"
                   "• the link must point straight at the file (ends in .mp4, .mov, .webm…)\n"
                   "• keep it under <b>20 mb</b> — telegram's house rules\n\n"
-                  "<b>free hosts that slap:</b>\n"
-                  "🐱 catbox.moe → https://catbox.moe — upload, copy the files.catbox.moe link\n"
-                  "📦 dropbox → https://www.dropbox.com — share → copy link, we auto-fix it for you\n\n"
+                  "<b>how to get link:</b>\n"
+                  "🔗 imglink.cc → https://imglink.cc — upload, copy the cdn link (e.g. https://imglink.cc/cdn/XXXX.mp4)\n\n"
                   "paste the link below 👇")
 SETTINGS_TEXT = "⚙️ <b>@{username}</b> — control room\nwhat are we changing today?"
 
@@ -300,16 +300,15 @@ def register_menu_handlers(dp: Dispatcher, sessions: async_sessionmaker[AsyncSes
         if kind == "start_video":
             if not message.text:
                 await message.answer("❌ bestie, that's a file — i need the <b>link</b>, not the video.\n"
-                                     "upload it at https://catbox.moe (or dropbox) and paste the url here 🔗")
+                                     "upload it at https://imglink.cc and paste the url here 🔗")
                 return
             try:
                 url = normalize_video_url(message.text)
             except VideoUrlError as exc:
                 if exc.args and exc.args[0] == "not_direct":
-                    await message.answer("❌ that link isn't a <b>direct</b> video link — it should end in "
-                                         ".mp4 / .mov / .webm (catbox & dropbox links are good to go).\n\n"
-                                         "fastest fix: upload at https://catbox.moe and paste the "
-                                         "files.catbox.moe link 🐱")
+                    await message.answer("❌ that link isn't valid — <b>only imglink.cc links</b> are allowed now (catbox died 💀).\n\n"
+                                         "fastest fix: upload at https://imglink.cc and paste the "
+                                         "https://imglink.cc/cdn/XXXX.mp4 link 🔗")
                 else:
                     await message.answer("❌ that doesn't look like a link — paste the video url, "
                                          "it starts with https:// 🔗")
@@ -321,7 +320,7 @@ def register_menu_handlers(dp: Dispatcher, sessions: async_sessionmaker[AsyncSes
                                          "shrink it and try again 🙏")
                 elif reason == "not_video":
                     await message.answer("❌ that link serves a webpage, not a video — i need the "
-                                         "<b>direct</b> file link. catbox.moe never misses 🐱")
+                                         "<b>direct</b> file link from imglink.cc 🔗")
                 else:
                     await message.answer("❌ couldn't reach that link — double-check the url and try again 🔗")
                 return

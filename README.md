@@ -14,7 +14,7 @@ customer ──feedback──► child bot ──forward──► owner / team
 ## the main-character features ✨
 
 - **branded video /start** on the engine bot — the video is *yours* only, child bots never inherit it.
-- **child bots get their own movie moment** — owners paste a direct video link (catbox.moe, dropbox, any .mp4 url ≤ 20 mb, we auto-fix dropbox links) in their bot settings and it plays on their /start.
+- **child bots get their own movie moment** — owners paste a direct video link (imglink.cc only, .mp4 ≤ 20 mb) in their bot settings and it plays on their /start.
 - **cool default start messages** for child bots with the yorigram branding intact.
 - gen-z copy throughout, because boring bots are a crime.
 
