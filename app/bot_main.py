@@ -15,7 +15,7 @@ def create_engine_dispatcher(settings: Settings, sessions: async_sessionmaker[As
     # Short-lived workflow state; users can always reopen a menu after a restart.
     states: dict[int, tuple[str, int | None]] = {}
     register_broadcast_handlers(dispatcher, sessions, settings.owner_id)
-    register_menu_handlers(dispatcher, sessions, manager, states)
+    register_menu_handlers(dispatcher, sessions, manager, states, settings.engine_video_url)
     return dispatcher
 
 

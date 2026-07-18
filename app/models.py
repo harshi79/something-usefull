@@ -29,6 +29,7 @@ class ManagedBot(Base):
     forward_chat_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     language: Mapped[str] = mapped_column(String(8), nullable=False, default="en", server_default="en")
     start_template: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    start_video_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="active", server_default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 

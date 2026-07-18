@@ -22,14 +22,14 @@ def register_broadcast_handlers(dp: Dispatcher, sessions: async_sessionmaker[Asy
             bots = await session.scalar(select(func.count()).select_from(ManagedBot).where(ManagedBot.status == "active"))
             owners = await session.scalar(select(func.count()).select_from(User))
             relayed = await session.scalar(select(func.count()).select_from(MessageSession))
-        await message.answer(f"📊 <b>YoriGram Stats</b>\n- Connected bots: {bots}\n- Unique owners: {owners}\n- Total relayed messages: {relayed}")
+        await message.answer(f"📊 <b>yorigram stats</b>\n🤖 active bots: {bots}\n👑 owners: {owners}\n📨 messages relayed: {relayed}")
 
     @dp.message(F.text == "/bcast")
     async def broadcast(message: Message) -> None:
         if not message.from_user or message.from_user.id != owner_id:
             return
         if not message.reply_to_message:
-            await message.answer("Usage: reply to any message with /bcast.")
+            await message.answer("reply to any message with /bcast and i'll ship it to everyone 📢")
             return
         async with sessions() as session:
             targets = list((await session.scalars(select(User.telegram_id))).all())
@@ -45,4 +45,4 @@ def register_broadcast_handlers(dp: Dispatcher, sessions: async_sessionmaker[Asy
             session.add(BroadcastLog(total_targets=len(targets), success=success, failed=failed))
             await session.commit()
         log.info("Broadcast done total=%s success=%s failed=%s", len(targets), success, failed)
-        await message.answer(f"📢 <b>Broadcast report:</b>\n- Targets reached: {success}\n- Failed / blocked: {failed}")
+        await message.answer(f"📢 <b>broadcast delivered</b>\n✅ reached: {success}\n🚫 blocked / failed: {failed}")

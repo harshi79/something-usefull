@@ -5,8 +5,12 @@ import html
 from aiogram.types import User
 
 DEFAULT_START_TEMPLATES = {
-    "en": "Hi {first_name}! 👋\nThis bot sends your message directly to me.\nType anything and I’ll reply as soon as I can.",
-    "hi": "नमस्ते {first_name}! 👋\nयह बॉट आपका संदेश सीधे मुझ तक भेजता है।\nकुछ भी लिखें, मैं जल्द जवाब दूँगा।",
+    "en": ("yo {first_name} 👋 what's good?\n\n"
+           "you've reached the official line — drop your message below and it goes straight to the team ⚡\n\n"
+           "we usually reply fast, so don't be shy 🙌"),
+    "hi": ("नमस्ते {first_name} 👋 क्या हाल है?\n\n"
+           "ये official लाइन है — नीचे अपना message लिखो, सीधे टीम तक पहुंचेगा ⚡\n\n"
+           "हम जल्दी reply करते हैं, बेझिझक लिखो 🙌"),
 }
 
 

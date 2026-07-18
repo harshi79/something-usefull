@@ -8,6 +8,10 @@ from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 log = logging.getLogger(__name__)
 
+# Branding video shown by the ENGINE bot's /start only. Child bots never see
+# this — their owners attach their own link from the bot settings instead.
+DEFAULT_ENGINE_VIDEO_URL = "https://files.catbox.moe/ka861k.mp4"
+
 
 @dataclass(frozen=True, slots=True)
 class Settings:
@@ -15,6 +19,7 @@ class Settings:
     database_url: str
     owner_id: int
     port: int = 8080
+    engine_video_url: str = DEFAULT_ENGINE_VIDEO_URL
 
 
 def _convert_database_url_for_psycopg(url: str) -> str:
@@ -66,4 +71,7 @@ def load_settings() -> Settings:
     database_url = os.environ["DATABASE_URL"]
     # Convert URL for psycopg driver
     database_url = _convert_database_url_for_psycopg(database_url)
-    return Settings(os.environ["ENGINE_BOT_TOKEN"], database_url, owner_id, port)
+    # Unset → default branding video; explicitly empty → text-only home screen.
+    engine_video_url = os.getenv("ENGINE_VIDEO_URL")
+    engine_video_url = DEFAULT_ENGINE_VIDEO_URL if engine_video_url is None else engine_video_url.strip()
+    return Settings(os.environ["ENGINE_BOT_TOKEN"], database_url, owner_id, port, engine_video_url)
