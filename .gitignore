@@ -3,7 +3,9 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 .venv/
+venv/
 
 # Secrets and local configuration
 .env
@@ -14,3 +16,6 @@ __pycache__/
 .vscode/
 .idea/
 .DS_Store
+
+# Alembic
+alembic/versions/__pycache__/
