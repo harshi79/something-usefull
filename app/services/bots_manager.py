@@ -55,8 +55,6 @@ class BotsManager:
             async with self.sessions() as session:
                 await session.execute(update(ManagedBot).where(ManagedBot.id == bot_id).values(status="disabled"))
                 await session.commit()
-        finally:
-            await bot.session.close()
 
     async def stop(self, bot_id: int) -> None:
         worker = self._workers.pop(bot_id, None)
@@ -68,6 +66,7 @@ class BotsManager:
             await worker.task
         except asyncio.CancelledError:
             pass
+        # Close the bot session once — _poll no longer closes it to avoid double-close.
         await worker.bot.session.close()
         log.info("Stopped child bot id=%s", bot_id)
 
