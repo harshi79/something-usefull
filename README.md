@@ -1,61 +1,30 @@
-<div align="center">
+# 💀 YoriGram
 
-<pre>
-███╗   ██╗ ██████╗ ██████╗ ██╗ ██████╗ ██████╗  █████╗ ███╗   ███╗
-██╔╝   ██║██╔═══██╗██╔══██╗██║██╔════╝ ██╔══██╗██╔══██╗████╗ ████║
-██║ ██╗██║██║   ██║██████╔╝██║██║  ███╗██████╔╝███████║██╔████╔██║
-██║ ╚███║██║   ██║██╔══██╗██║██║   ██║██╔══██╗██╔══██║██║╚██╔╝██║
-╚██╗██╔╝╚██████╔╝██║  ██║██║╚██████╔╝██║  ██║██║  ██║██║ ╚═╝ ██║
- ╚══╝╚═╝  ╚═════╝ ╚═╝  ╚═╝╚═╝ ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝     ╚═╝
-</pre>
-
-**A HARD-WORKING TELEGRAM FEEDBACK BOT BUILDER.**<br>
-*One engine. Many child bots. Zero decorative nonsense.*
-
-[![Python 3.11+](https://img.shields.io/badge/PYTHON-3.11%2B-111111?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![Docker ready](https://img.shields.io/badge/DOCKER-READY-111111?style=for-the-badge&logo=docker&logoColor=white)](Dockerfile)
-[![License MIT](https://img.shields.io/badge/LICENSE-MIT-111111?style=for-the-badge)](LICENSE)
-
-</div>
-
----
-
-> ## WHAT IS THIS?
->
-> **YoriGram** is a single-process, asynchronous **aiogram v3** feedback-bot builder.
-> The engine bot accepts BotFather tokens, runs each enabled child bot with long polling,
-> forwards private feedback to an owner-selected destination, and sends destination replies
-> back to the original sender.
+a single-process, async **aiogram v3** feedback-bot builder, no cap. the engine bot
+takes your BotFather tokens, runs each enabled child bot on long polling, forwards
+private feedback to wherever the owner wants, then ships the owner's reply straight
+back to the person who sent it. lowkey useful, highkey clean.
 
 ```
-┌────────────┐     feedback      ┌────────────┐      forward      ┌──────────────┐
-│  CUSTOMER  │ ───────────────► │ CHILD BOT  │ ─────────────────► │ OWNER / TEAM │
-└────────────┘                  └────────────┘                    └──────────────┘
-       ▲                                 │                                  │
-       └──────────── reply ─────────────┴──────────────────────────────────┘
-                                      YORIGRAM
+customer ──feedback──► child bot ──forward──► owner / team
+   ▲                                               │
+   └──────────────── reply ────────────────────────┘
 ```
 
-## ▰ THE STACK
+## the stack (fr)
 
-| BLOCK | MATERIAL |
-| :--- | :--- |
-| Runtime | Python 3.11+ · asyncio · aiogram v3 |
-| Storage | PostgreSQL · SQLAlchemy async · asyncpg |
-| Health | aiohttp · `GET /` → `{"status":"ok"}` |
-| Deployment | Docker · Docker Compose · any container platform |
+- **runtime:** python 3.11+, asyncio, aiogram v3
+- **storage:** postgres via sqlalchemy (async) + asyncpg
+- **health:** aiohttp, `GET /` → `{"status":"ok"}`
+- **deploy:** docker, docker compose
 
----
+## quickstart (docker, obvi)
 
-## ▰ QUICKSTART — DOCKER
-
-### 1. MAKE YOUR LOCAL SECRETS FILE
+copy the example env and fill in the three things you actually need:
 
 ```sh
 cp .env.example .env
 ```
-
-Open `.env` and replace the three required placeholders:
 
 ```dotenv
 ENGINE_BOT_TOKEN=123456789:your_engine_bot_token
@@ -64,120 +33,64 @@ OWNER_ID=123456789
 PORT=8080
 ```
 
-> **STOP.** `.env` is intentionally ignored by Git. Bot tokens are secrets — do not paste them into issues, commits, or screenshots.
-
-### 2. START THE WHOLE THING
+boot it up with a local postgres 16 (tables auto-create on startup, we don't do manual labor):
 
 ```sh
 docker compose up --build -d
-```
-
-This starts YoriGram plus a local PostgreSQL 16 database. Tables are created automatically on boot.
-
-```sh
-# Watch the engine wake up
 docker compose logs -f yorigram
-
-# Confirm the health endpoint
-curl http://localhost:8080/
-# {"status": "ok"}
-
-# Shut it down (database data stays in its Docker volume)
-docker compose down
+curl http://localhost:8080/   # {"status": "ok"}
+docker compose down           # db data stays in its volume, it's fine
 ```
 
-### BUILD / RUN AGAINST YOUR OWN DATABASE
-
-Use this when your `DATABASE_URL` points to Neon or another reachable PostgreSQL instance:
+run it against your own db instead (neon gang etc.):
 
 ```sh
 docker build -t yorigram .
-docker run --rm \
-  --env-file .env \
-  -p 8080:8080 \
-  --name yorigram \
-  yorigram
+docker run --rm --env-file .env -p 8080:8080 --name yorigram yorigram
 ```
 
-> The image runs as an unprivileged `yorigram` user and exposes port `8080`. Set `PORT` if your platform supplies a different health-check port, and map that same port with Docker.
-
----
-
-## ▰ ENVIRONMENT CONTROL PANEL
-
-Copy **[`.env.example`](.env.example)** to `.env`. The application only reads configuration from the environment.
-
-| VARIABLE | REQUIRED | THE JOB |
-| :--- | :---: | :--- |
-| `ENGINE_BOT_TOKEN` | **YES** | BotFather token for the deployed YoriGram engine/control bot. |
-| `DATABASE_URL` | **YES** | Async SQLAlchemy PostgreSQL URL. `postgres://` and `postgresql://` are converted to the `asyncpg` driver automatically. |
-| `OWNER_ID` | **YES** | Numeric Telegram ID authorized to use `/stats` and `/bcast`. |
-| `PORT` | no | Health-server port. Default: `8080`. |
-
-**Neon example**
-
-```dotenv
-DATABASE_URL=postgresql+asyncpg://user:password@ep-example.us-east-2.aws.neon.tech/neondb?ssl=require
-```
-
----
-
-## ▰ RUN WITHOUT DOCKER
+## run it without docker (if you're built different)
 
 ```sh
 python -m venv .venv
-. .venv/bin/activate              # Windows: .venv\Scripts\activate
+. .venv/bin/activate              # windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env              # then edit the values
 set -a && . ./.env && set +a      # bash/zsh: load the file
 python main.py
 ```
 
----
+## config (the control panel)
 
-## ▰ DEPLOYMENT CHECKLIST
+| var | required | what it does |
+| --- | --- | --- |
+| `ENGINE_BOT_TOKEN` | yes | botfather token for the yorigram engine/control bot |
+| `DATABASE_URL` | yes | async sqlalchemy postgres url. `postgres://` and `postgresql://` auto-convert to the asyncpg driver, we got you |
+| `OWNER_ID` | yes | numeric telegram id allowed to use `/stats` and `/bcast` |
+| `PORT` | no | health-server port, default `8080` |
 
-- [ ] Use **Python 3.11+** or the supplied Docker image.
-- [ ] Provide `ENGINE_BOT_TOKEN`, `DATABASE_URL`, and `OWNER_ID`.
-- [ ] Use a PostgreSQL database reachable from the container; use TLS for hosted databases.
-- [ ] Route platform health checks to `GET /` on `$PORT`.
-- [ ] Keep exactly **one** running instance per engine token — this app uses Telegram long polling.
-- [ ] Do **not** configure Telegram webhooks for the engine bot or child bots.
-- [ ] Add child bots as admins to the selected group/channel so Telegram delivers destination replies to them.
+neon example:
 
-### Render / any web-service host
-
-Build from the included `Dockerfile`, inject the environment variables above, and expose `$PORT`. The process starts with:
-
-```sh
-python main.py
+```dotenv
+DATABASE_URL=postgresql+asyncpg://user:password@ep-example.us-east-2.aws.neon.tech/neondb?ssl=require
 ```
 
-Point UptimeRobot or your provider’s health check at `/`.
+## commands
 
----
+- `/stats` — owner only, period.
+- `/bcast` — owner only; send it as a reply to the source message.
 
-## ▰ OPERATIONS & SAFETY
+## deploy notes (read these or cry later)
 
-```
-╔══════════════════════════════════════════════════════════════════════╗
-║  BOT TOKENS ARE CREDENTIALS.                                         ║
-║  Child-bot tokens are stored in the database because Telegram needs  ║
-║  them to operate. Restrict database access, encrypt backups, and use ║
-║  TLS for hosted PostgreSQL.                                          ║
-╚══════════════════════════════════════════════════════════════════════╝
-```
+- python 3.11+ or the docker image, pick your fighter.
+- set `ENGINE_BOT_TOKEN`, `DATABASE_URL`, and `OWNER_ID` or it won't even start.
+- reachable postgres only; TLS on if it's hosted.
+- point health checks at `GET /` on `$PORT`.
+- run **exactly one** instance per engine token (long polling, not webhooks).
+- do **not** set up webhooks for the engine or child bots, it'll just break.
+- make child bots admins in the destination group/channel so replies actually arrive.
+- bot tokens are credentials living in the db. lock down db access, encrypt backups, use TLS. don't be that person.
 
-- `/bcast` is available only to `OWNER_ID`; send it as a reply to the source message.
-- `/stats` is also restricted to `OWNER_ID`.
-- A restart clears only short-lived menu workflow state. Database records and active child-bot configuration persist.
+## license
 
----
-
-<div align="center">
-
-## BUILT TO MOVE MESSAGES. NOT TO LOOK BUSY.
-
-**MIT Licensed** · See [LICENSE](LICENSE)
-
-</div>
+mit — see [LICENSE](LICENSE). go off, it's free.
