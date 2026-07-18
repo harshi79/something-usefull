@@ -1,0 +1,20 @@
+# Git and local tooling
+.git
+.gitignore
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Documentation and editor artifacts do not need to be in the image
+README.md
+LICENSE
+.vscode/
+.idea/
+.DS_Store

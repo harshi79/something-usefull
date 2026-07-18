@@ -1,0 +1,31 @@
+services:
+  yorigram:
+    build:
+      context: .
+    env_file:
+      - .env
+    ports:
+      - "${PORT:-8080}:${PORT:-8080}"
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Optional local PostgreSQL. Use a managed PostgreSQL/Neon DATABASE_URL in production.
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: yorigram
+      POSTGRES_USER: yorigram
+      POSTGRES_PASSWORD: change-me
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yorigram -d yorigram"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
