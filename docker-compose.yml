@@ -10,12 +10,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      redis:
-        condition: service_started
-    environment:
-      # Default Redis URL wired to the local redis service; override in .env if needed.
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
 
+  # Optional local PostgreSQL. Use a managed PostgreSQL/Neon DATABASE_URL in production.
   db:
     image: postgres:16-alpine
     environment:
@@ -31,14 +27,5 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # Optional Redis for persistent engine-bot FSM state. Safe to remove if you
-  # don't need restart-safe state (in-memory storage works fine for single-instance).
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    volumes:
-      - redis_data:/data
-
 volumes:
   postgres_data:
-  redis_data:
