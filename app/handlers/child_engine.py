@@ -13,10 +13,14 @@ from app.services.templates import render_start
 
 log = logging.getLogger(__name__)
 BRANDING = "\n\n—\nPowered by @YoriGramBot"
-BRAND_KB = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Create your own", url="https://t.me/YoriGramBot")]])
+BRAND_KB = InlineKeyboardMarkup(
+    inline_keyboard=[[InlineKeyboardButton(text="✨ create your own", url="https://t.me/YoriGramBot")]])
 
 
 def register_child_handlers(dp: Dispatcher, sessions: async_sessionmaker[AsyncSession], bot_id: int) -> None:
+    # Telegram file_ids are per-bot-token, so this cache lives inside the child scope.
+    video_cache: dict[str, str] = {}
+
     async def managed() -> ManagedBot | None:
         async with sessions() as session:
             return await session.get(ManagedBot, bot_id)
@@ -28,8 +32,17 @@ def register_child_handlers(dp: Dispatcher, sessions: async_sessionmaker[AsyncSe
         record = await managed()
         if not record or record.status != "active":
             return
-        await message.answer(render_start(record.start_template, record.language, message.from_user) + BRANDING,
-                             reply_markup=BRAND_KB)
+        text = render_start(record.start_template, record.language, message.from_user) + BRANDING
+        if record.start_video_url:
+            try:
+                sent = await message.answer_video(video=video_cache.get(record.start_video_url, record.start_video_url),
+                                                  caption=text, reply_markup=BRAND_KB)
+                if sent.video and record.start_video_url not in video_cache:
+                    video_cache[record.start_video_url] = sent.video.file_id
+                return
+            except Exception:
+                log.exception("Could not send custom start video for child bot id=%s; using text", bot_id)
+        await message.answer(text, reply_markup=BRAND_KB)
 
     @dp.message()
     async def relay(message: Message) -> None:
@@ -54,7 +67,7 @@ def register_child_handlers(dp: Dispatcher, sessions: async_sessionmaker[AsyncSe
         if message.chat.id == record.forward_chat_id:
             return
         if message.chat.type != ChatType.PRIVATE:
-            await message.answer("I only work in private chats.")
+            await message.answer("i only vibe in private chats bestie 😅 slide into my dms")
             return
         if not message.from_user or message.from_user.is_bot:
             return
@@ -67,4 +80,4 @@ def register_child_handlers(dp: Dispatcher, sessions: async_sessionmaker[AsyncSe
             log.info("Relayed message child_bot=%s user=%s", bot_id, message.from_user.id)
         except Exception:
             log.exception("Could not relay message for child bot id=%s", bot_id)
-            await message.answer("Sorry, your message could not be delivered right now. Please try again later.")
+            await message.answer("ugh, your message didn't go through 😭 it's us, not you — try again in a bit?")

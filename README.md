@@ -11,6 +11,13 @@ customer ──feedback──► child bot ──forward──► owner / team
    └──────────────── reply ────────────────────────┘
 ```
 
+## the main-character features ✨
+
+- **branded video /start** on the engine bot — the video is *yours* only, child bots never inherit it.
+- **child bots get their own movie moment** — owners paste a direct video link (catbox.moe, dropbox, any .mp4 url ≤ 20 mb, we auto-fix dropbox links) in their bot settings and it plays on their /start.
+- **cool default start messages** for child bots with the yorigram branding intact.
+- gen-z copy throughout, because boring bots are a crime.
+
 ## the stack (fr)
 
 - **runtime:** python 3.11+, asyncio, aiogram v3
@@ -68,6 +75,7 @@ python main.py
 | `DATABASE_URL` | yes | async sqlalchemy postgres url. `postgres://`, `postgresql://`, and `postgresql+asyncpg://` auto-convert to the psycopg async driver |
 | `OWNER_ID` | yes | numeric telegram id allowed to use `/stats` and `/bcast` |
 | `PORT` | no | health-server port, default `8080` |
+| `ENGINE_VIDEO_URL` | no | direct video link (≤ 20 mb) for the engine bot's /start. defaults to the yorigram branding video, set empty to go text-only. engine bot only — never leaks into child bots |
 
 neon example:
 

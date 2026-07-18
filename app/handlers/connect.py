@@ -35,27 +35,32 @@ def token_from_message(message: Message) -> str | None:
     return match.group(1) if match else None
 
 
+INVALID_TOKEN = ("❌ that's not a valid token bestie.\n"
+                 "double-check it, or forward the @BotFather message again 🙏")
+
+
 async def process_token(message: Message, sessions: async_sessionmaker[AsyncSession], manager: BotsManager) -> bool:
     token = token_from_message(message)
     if not token:
-        await message.answer("❌ Invalid token.\nPlease double-check the token or forward the BotFather message again.")
+        await message.answer(INVALID_TOKEN)
         return False
     temporary = Bot(token, default=DefaultBotProperties(parse_mode="HTML"))
     try:
         identity = await temporary.get_me()
     except Exception:
-        await message.answer("❌ Invalid token.\nPlease double-check the token or forward the BotFather message again.")
+        await message.answer(INVALID_TOKEN)
         return False
     finally:
         await temporary.session.close()
     if not identity.username:
-        await message.answer("❌ Invalid token.\nPlease double-check the token or forward the BotFather message again.")
+        await message.answer(INVALID_TOKEN)
         return False
     async with sessions() as session:
         owner = await get_or_create_user(session, message.from_user.id)
         existing = await session.scalar(select(ManagedBot).where(ManagedBot.bot_token == token))
         if existing and existing.owner_id != owner.id:
-            await message.answer("❌ This bot is already connected by another YoriGram user.")
+            await message.answer("❌ someone else already connected this bot.\n"
+                                 "if it's actually yours, grab a fresh token from @BotFather and try again 🔑")
             return False
         if existing:
             existing.status = "active"
@@ -72,10 +77,12 @@ async def process_token(message: Message, sessions: async_sessionmaker[AsyncSess
         await session.commit()
         bot_id = record.id
     await manager.start(bot_id, token)
-    await message.answer(f"✅ Your bot is live now!\n\nBot: @{identity.username}\n\n"
-                         "All new messages sent to this bot will be forwarded to your chosen destination (by default: your DM).\n\n"
-                         "You can manage this bot from the <b>Manage</b> menu.",
+    await message.answer(f"she's live!! 🚀\n\nbot: @{identity.username}\n\n"
+                         "every message your bot gets now lands in your dms (change the destination anytime "
+                         "from the settings).\n\n"
+                         "go test it — send your bot a message and watch the magic ✨\n"
+                         "manage everything from <b>my bots</b> ⚙️",
                          reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
-                             InlineKeyboardButton(text=f"👉 Open @{identity.username}", url=f"https://t.me/{identity.username}")
+                             InlineKeyboardButton(text=f"🚀 open @{identity.username}", url=f"https://t.me/{identity.username}")
                          ]]))
     return True
